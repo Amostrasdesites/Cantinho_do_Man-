@@ -1,5 +1,6 @@
-import {categories, element, imageSource, matchesProduct, money} from './catalog.js?v=manutencao-1';
-import {demo, catalogStorageKey, listProducts} from './repository.js?v=manutencao-1';
+import {categories, element, imageSource, money, normalize} from './catalog.js?v=painel-1';
+import {configured, listProducts, loadTheme} from './repository.js?v=manutencao-2';
+import {initStorefrontAnalytics} from './storefront-analytics.js?v=manutencao-2';
 
 const grids = {
   marmitas: '#marmita-grid', sexta: '#sexta-grid', porcoes: '#porcoes-list',
@@ -12,8 +13,10 @@ const results = document.querySelector('#menu-results');
 let catalog = [];
 
 function draw() {
-  const term = search.value.trim();
-  const matches = catalog.filter(product => matchesProduct(product, term));
+  const term = normalize(search.value.trim());
+  const matches = catalog.filter(product => normalize([
+    product.name, product.description, categories[product.category], ...product.tags
+  ].join(' ')).includes(term));
   for (const [category, selector] of Object.entries(grids)) {
     const grid = document.querySelector(selector);
     const items = matches.filter(product => product.category === category);
@@ -37,6 +40,7 @@ function renderProduct(product) {
   const price = element('span', (product.starting ? 'A partir de ' : '') + money(product.price_cents), 'price');
   if (product.category === 'porcoes' && !product.description && !product.image && !product.tags.includes('Mais vendido')) {
     const row = element('article', null, 'row');
+    row.dataset.product = product.id;
     row.append(element('strong', name), price, action);
     return row;
   }
@@ -56,6 +60,7 @@ function renderProduct(product) {
   const buy = element('div', null, 'buy');
   buy.append(price, action);
   body.append(buy);
+  card.dataset.product = product.id;
   card.append(body);
   return card;
 }
@@ -64,12 +69,21 @@ async function render() {
   try {
     catalog = await listProducts();
     draw();
+    document.dispatchEvent(new Event('storefront-rendered'));
     status.textContent = '';
   } catch {
     status.textContent = 'Cardápio temporariamente indisponível. Consulte as opções pelo WhatsApp.';
   }
 }
 render();
-if (demo) window.addEventListener('storage', event => {
-  if (event.key === catalogStorageKey) render();
-});
+
+if (configured) {
+  loadTheme().then(theme => {
+    if (!theme) return;
+    document.documentElement.style.setProperty('--red', theme.primary_color);
+    document.documentElement.style.setProperty('--green', theme.secondary_color);
+    document.documentElement.style.setProperty('--store-font', theme.font);
+  }).catch(() => {});
+
+  initStorefrontAnalytics();
+}
