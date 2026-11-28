@@ -33,3 +33,8 @@ export function imageSource(value, siteRoot) {
   } catch {}
   return '';
 }
+
+export function matchesProduct(product, query) {
+  const fields = [product.name, product.description, categories[product.category], ...product.tags];
+  return normalize(fields.join(' ')).includes(normalize(query.trim()));
+}
